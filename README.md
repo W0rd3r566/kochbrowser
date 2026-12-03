@@ -11,7 +11,7 @@
 - ARM64, package `dev.w0rd3r.kochbrowser`, minSdk 26 (фактическая совместимость зависит от GeckoView и библиотек), targetSdk 36.
 
 ## Сборка
-В архиве нет Gradle Wrapper JAR и Android SDK. Используйте Gradle 9.4.1 и JDK 17; Android SDK Platform 36, Build Tools 36.0.0. В Android Studio можно открыть корень проекта, выбрать указанную установленную версию Gradle и выполнить Gradle Sync.
+В архиве нет Gradle Wrapper JAR и Android SDK. Используйте Gradle 9.6.0 и JDK 17; Android SDK Platform 37.2, Build Tools 37.0.0. В Android Studio можно открыть корень проекта, выбрать указанную установленную версию Gradle и выполнить Gradle Sync.
 
 ```sh
 gradle :app:testDebugUnitTest :app:assembleDebug

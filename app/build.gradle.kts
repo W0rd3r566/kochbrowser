@@ -4,7 +4,9 @@ plugins {
 }
 android {
     namespace = "dev.w0rd3r.kochbrowser"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
     defaultConfig {
         applicationId = "dev.w0rd3r.kochbrowser"
         minSdk = 26
@@ -22,8 +24,8 @@ android {
 }
 kotlin { jvmToolchain(17) }
 dependencies {
-    implementation(platform("androidx.compose:compose-bom:2025.05.01"))
-    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
