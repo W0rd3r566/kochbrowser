@@ -29,6 +29,30 @@ class BrowserState(context: Context) {
     var theme by mutableStateOf(prefs.getString("theme", "Dark") ?: "Dark"); private set
     var tracking by mutableStateOf(prefs.getBoolean("tracking", true)); private set
     var error by mutableStateOf<String?>(null)
+    var appearance by mutableStateOf(Appearance(
+        accent = prefs.getString("ui_accent", "Default") ?: "Default",
+        background = prefs.getString("ui_background", "Ocean") ?: "Ocean",
+        radius = prefs.getInt("ui_radius", 28).coerceIn(0, 32),
+        iconSize = prefs.getInt("ui_icon_size", 56).coerceIn(40, 72),
+        columns = prefs.getInt("ui_columns", 4).coerceIn(3, 5),
+        iconShape = prefs.getString("ui_icon_shape", "Circle") ?: "Circle",
+        labels = prefs.getBoolean("ui_labels", true),
+        logo = prefs.getBoolean("ui_logo", true),
+        shortcuts = prefs.getBoolean("ui_shortcuts", true),
+        shield = prefs.getBoolean("ui_shield", true),
+        nav = prefs.getBoolean("ui_nav", true),
+        homeTop = prefs.getBoolean("ui_home_top", true),
+        hidden = prefs.getStringSet("ui_hidden", emptySet())?.toSet() ?: emptySet()
+    )); private set
+    fun updateAppearance(value: Appearance) {
+        appearance = value
+        prefs.edit().putString("ui_accent", value.accent).putString("ui_background", value.background)
+            .putInt("ui_radius", value.radius).putInt("ui_icon_size", value.iconSize).putInt("ui_columns", value.columns)
+            .putString("ui_icon_shape", value.iconShape).putBoolean("ui_labels", value.labels)
+            .putBoolean("ui_logo", value.logo).putBoolean("ui_shortcuts", value.shortcuts)
+            .putBoolean("ui_shield", value.shield).putBoolean("ui_nav", value.nav)
+            .putBoolean("ui_home_top", value.homeTop).putStringSet("ui_hidden", value.hidden).apply()
+    }
     val current get() = tabs.first { it.id == selected }
     init {
         bookmarks.addAll(read("bookmarks")); history.addAll(read("history"))

@@ -38,23 +38,23 @@ fun TabCountIcon(count: Int) {
 
 @Composable
 fun SearchBrand(search: String) {
-    val id = when (search) { "DuckDuckGo" -> R.drawable.brand_duck; "Brave" -> R.drawable.brand_brave; else -> R.drawable.brand_google }
+    val id = when (search) { "DuckDuckGo" -> R.raw.site_duckduckgo; "Brave" -> R.raw.site_brave; else -> R.raw.site_google }
     Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
-        Image(painterResource(id), contentDescription = search, modifier = Modifier.size(24.dp))
+        BrandImage(id, search, Modifier.size(26.dp).clip(CircleShape))
     }
 }
 
-private data class Shortcut(val label: String, val url: String, val icon: Int)
-private val shortcuts = listOf(
-    Shortcut("Google", "https://google.com", R.drawable.brand_google),
-    Shortcut("Wikipedia", "https://ru.wikipedia.org", R.drawable.brand_wikipedia),
-    Shortcut("ChatGPT", "https://chatgpt.com", R.drawable.brand_chat),
-    Shortcut("GitHub", "https://github.com", R.drawable.brand_github),
-    Shortcut("YouTube", "https://youtube.com", R.drawable.brand_youtube),
-    Shortcut("Telegram", "https://web.telegram.org", R.drawable.brand_telegram),
-    Shortcut("Reddit", "https://reddit.com", R.drawable.brand_reddit),
-    Shortcut("DuckDuckGo", "https://duckduckgo.com", R.drawable.brand_duck),
-    Shortcut("Brave Search", "https://search.brave.com", R.drawable.brand_brave)
+internal data class Shortcut(val label: String, val url: String, val icon: Int)
+internal val shortcuts = listOf(
+    Shortcut("Google", "https://google.com", R.raw.site_google),
+    Shortcut("Wikipedia", "https://ru.wikipedia.org", R.raw.site_wikipedia),
+    Shortcut("ChatGPT", "https://chatgpt.com", R.raw.site_chatgpt),
+    Shortcut("GitHub", "https://github.com", R.raw.site_github),
+    Shortcut("YouTube", "https://youtube.com", R.raw.site_youtube),
+    Shortcut("Telegram", "https://web.telegram.org", R.raw.site_telegram),
+    Shortcut("Reddit", "https://reddit.com", R.raw.site_reddit),
+    Shortcut("DuckDuckGo", "https://duckduckgo.com", R.raw.site_duckduckgo),
+    Shortcut("Brave Search", "https://search.brave.com", R.raw.site_brave)
 )
 
 @Composable
@@ -63,10 +63,12 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
     val isDark = state.theme == "Dark" || (state.theme == "System" && androidx.compose.foundation.isSystemInDarkTheme())
-    val gradient = if (isDark && state.theme == "Dark") listOf(Color(0xFF111827), Color(0xFF202946), Color(0xFF2D3353)) else listOf(colors.background, colors.surface)
-    val entries = if (expanded) shortcuts else shortcuts.take(8)
+    val config = state.appearance
+    val gradientColors = homePalette(config.background, isDark, colors)
+    val available = shortcuts.filterNot { it.label in config.hidden }
+    val entries = if (expanded) available else available.take(config.columns * 2)
     LazyColumn(
-        Modifier.fillMaxSize().background(Brush.verticalGradient(gradient)),
+        Modifier.fillMaxSize().background(Brush.verticalGradient(gradientColors)),
         horizontalAlignment = Alignment.CenterHorizontally,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)
     ) {
@@ -75,7 +77,7 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
                 IconButton(onClick = { state.add(!privateMode) }) { KochIcon(if (privateMode) R.drawable.ic_add else R.drawable.ic_private, if (privateMode) "Обычная вкладка" else "Приватная вкладка") }
             }
         }
-        item {
+        if (privateMode || config.logo) item {
             Row(Modifier.padding(top = 12.dp, bottom = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (privateMode) KochIcon(R.drawable.ic_private, null, Modifier)
                 else Image(painterResource(R.drawable.koch_logo), contentDescription = "Логотип KochBrowser", modifier = Modifier.size(56.dp).clip(RoundedCornerShape(17.dp)))
@@ -84,24 +86,30 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
         }
         if (privateMode) {
             item { Text("История этой вкладки не сохраняется.", color = colors.onSurfaceVariant, textAlign = TextAlign.Center) }
-        } else {
-            entries.chunked(4).forEach { group ->
+        } else if (config.shortcuts) {
+            entries.chunked(config.columns).forEach { group ->
                 item {
                     Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         group.forEach { link ->
                             Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { navigate(link.url) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(58.dp).clip(CircleShape).background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
-                                    Image(painterResource(link.icon), contentDescription = null, modifier = Modifier.size(34.dp))
+                                BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    val tileSize = minOf(config.iconSize.dp, maxWidth)
+                                    val shape = shortcutShape(config.iconShape)
+                                    Box(Modifier.size(tileSize).clip(shape).background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
+                                        BrandImage(link.icon, if (config.labels) null else link.label, Modifier.size(tileSize * 0.72f).clip(shape))
+                                    }
                                 }
-                                Spacer(Modifier.height(9.dp))
-                                Text(link.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                if (config.labels) {
+                                    Spacer(Modifier.height(9.dp))
+                                    Text(link.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                                }
                             }
                         }
-                        repeat(4 - group.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(config.columns - group.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
-            item {
+            if (available.size > config.columns * 2) item {
                 TextButton(onClick = { expanded = !expanded }) {
                     KochIcon(R.drawable.ic_expand, null)
                     Spacer(Modifier.width(6.dp))
@@ -110,7 +118,7 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
                 Spacer(Modifier.height(12.dp))
             }
         }
-        item {
+        if (config.shield) item {
             Surface(shape = CircleShape, color = colors.surfaceVariant, modifier = Modifier.padding(vertical = 8.dp)) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))

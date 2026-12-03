@@ -55,11 +55,12 @@ class MainActivity : ComponentActivity() {
 fun KochApp(state: BrowserState) {
     val ctx = LocalContext.current
     val dark = state.theme == "Dark" || (state.theme == "System" && isSystemInDarkTheme())
-    val colors = when {
+    val baseColors = when {
         state.theme == "System" && android.os.Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
         dark -> darkColorScheme(primary = Color(0xFFD0BCFF), onPrimary = Color(0xFF32234D), background = Color(0xFF111827), surface = Color(0xFF1C2334), surfaceVariant = Color(0xFF2C3446), secondaryContainer = Color(0xFF3B4260))
         else -> lightColorScheme(primary = Color(0xFF7545A3), surface = Color(0xFFFFF8FF), background = Color(0xFFFFF8FF), secondaryContainer = Color(0xFFEAD8FF))
     }
+    val colors = applyAccent(baseColors, state.appearance.accent, dark)
     MaterialTheme(colorScheme = colors) {
         var screen by remember { mutableStateOf("browser") }
         var menu by remember { mutableStateOf(false) }
@@ -67,7 +68,7 @@ fun KochApp(state: BrowserState) {
         val snack = remember { SnackbarHostState() }
         LaunchedEffect(state.error) { state.error?.let { snack.showSnackbar(it); state.error = null } }
         BackHandler(screen != "browser" || tab.canBack || tab.url.isNotEmpty()) {
-            when { screen != "browser" -> screen = "browser"; tab.canBack -> tab.session?.goBack(); else -> state.home() }
+            when { screen == "appearance" -> screen = "settings"; screen != "browser" -> screen = "browser"; tab.canBack -> tab.session?.goBack(); else -> state.home() }
         }
         Scaffold(containerColor = colors.background, snackbarHost = { SnackbarHost(snack) }) { insets ->
             Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
@@ -76,7 +77,7 @@ fun KochApp(state: BrowserState) {
                     val home = tab.url.isEmpty()
                     val toolbar: @Composable () -> Unit = {
                         Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            AddressBar(tab, state.search, go, Modifier.weight(1f))
+                            AddressBar(tab, state.search, go, Modifier.weight(1f), state.appearance.radius)
                             IconButton(onClick = { screen = "tabs" }) { TabCountIcon(state.tabs.size) }
                             Box {
                                 IconButton(onClick = { menu = true }) { KochIcon(R.drawable.ic_more, "Меню") }
@@ -93,13 +94,14 @@ fun KochApp(state: BrowserState) {
                             }
                         }
                     }
-                    if (home || !state.bottomBar) toolbar()
+                    val toolbarTop = if (home) state.appearance.homeTop else !state.bottomBar
+                    if (toolbarTop) toolbar()
                     if (!home && tab.progress < 100) LinearProgressIndicator(progress = { tab.progress / 100f }, modifier = Modifier.fillMaxWidth())
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (home) HomePage(state, go) else GeckoPage(state, tab)
                     }
-                    if (!home) {
-                        if (state.bottomBar) toolbar()
+                    if (!toolbarTop) toolbar()
+                    if (!home && state.appearance.nav) {
                         Surface(tonalElevation = 1.dp) {
                             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { if(tab.canBack) tab.session?.goBack() else state.home() }) { KochIcon(R.drawable.ic_back, "Назад") }
@@ -111,9 +113,9 @@ fun KochApp(state: BrowserState) {
                         }
                     }
                 } else {
-                    val title = when(screen) { "tabs" -> "Вкладки"; "bookmarks" -> "Закладки"; "history" -> "История"; else -> "Настройки" }
+                    val title = when(screen) { "tabs" -> "Вкладки"; "bookmarks" -> "Закладки"; "history" -> "История"; "appearance" -> "Оформление"; else -> "Настройки" }
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { screen = "browser" }) { KochIcon(R.drawable.ic_back, "Назад") }
+                        IconButton(onClick = { screen = if (screen == "appearance") "settings" else "browser" }) { KochIcon(R.drawable.ic_back, "Назад") }
                         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                         if (screen == "history") TextButton(onClick = state::clearHistory) { Text("Очистить") }
                     }
@@ -144,7 +146,8 @@ fun KochApp(state: BrowserState) {
                                 items(entries, key = { it }) { url -> Card(onClick = { state.navigate(url); screen = "browser" }) { Text(url, Modifier.fillMaxWidth().padding(18.dp), maxLines = 3, overflow = TextOverflow.Ellipsis) } }
                             }
                         }
-                        else -> Settings(state)
+                        "appearance" -> AppearanceScreen(state)
+                        else -> Settings(state) { screen = "appearance" }
                     }
                 }
             }
@@ -153,14 +156,14 @@ fun KochApp(state: BrowserState) {
 }
 
 @Composable
-fun AddressBar(tab: BrowserTab, search: String, navigate: (String) -> Unit, modifier: Modifier = Modifier) {
+fun AddressBar(tab: BrowserTab, search: String, navigate: (String) -> Unit, modifier: Modifier = Modifier, radius: Int = 28) {
     var text by remember(tab.id) { mutableStateOf(tab.url) }
     LaunchedEffect(tab.url) { text = tab.url }
     val focus = LocalFocusManager.current
     val submit = { navigate(text); focus.clearFocus() }
     TextField(
         value = text, onValueChange = { text = it }, modifier = modifier,
-        shape = RoundedCornerShape(28.dp), singleLine = true,
+        shape = RoundedCornerShape(radius.dp), singleLine = true,
         placeholder = { Text("Введите запрос или адрес", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium) },
         textStyle = MaterialTheme.typography.bodyMedium,
         leadingIcon = {
@@ -189,9 +192,10 @@ fun GeckoPage(state: BrowserState, tab: BrowserTab) {
 }
 
 @Composable
-fun Settings(state: BrowserState) {
+fun Settings(state: BrowserState, openAppearance: () -> Unit) {
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Text("Внешний вид", style = MaterialTheme.typography.titleLarge) }
+        item { Card(onClick = openAppearance) { ListItem(headlineContent = { Text("Кастомизация интерфейса") }, supportingContent = { Text("Цвета, фон, формы, ярлыки и панели") }, leadingContent = { KochIcon(R.drawable.ic_settings, null) }, trailingContent = { KochIcon(R.drawable.ic_forward, null) }) } }
         item { Card { Column(Modifier.padding(16.dp)) {
             Text("Тема")
             listOf("Dark" to "Тёмная", "Light" to "Светлая", "System" to "Системная / Material You").forEach { (value,label) ->
@@ -204,6 +208,6 @@ fun Settings(state: BrowserState) {
         item { Text("Приватность", style = MaterialTheme.typography.titleLarge) }
         item { Card { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text("Защита от трекеров", Modifier.weight(1f)); Switch(checked = state.tracking, onCheckedChange = { state.toggleTracking() }) } } }
         item { OutlinedButton(onClick = state::trim, modifier = Modifier.fillMaxWidth()) { Text("Выгрузить фоновые вкладки") } }
-        item { Card { Column(Modifier.padding(16.dp)) { Text("KochBrowser 0.2.0"); Text("GeckoView · ARM64 · Kotlin", style = MaterialTheme.typography.bodySmall); Text("Экспериментальная сборка", style = MaterialTheme.typography.bodySmall) } } }
+        item { Card { Column(Modifier.padding(16.dp)) { Text("KochBrowser 0.3.0"); Text("GeckoView · ARM64 · Kotlin", style = MaterialTheme.typography.bodySmall); Text("Экспериментальная сборка", style = MaterialTheme.typography.bodySmall) } } }
     }
 }
