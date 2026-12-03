@@ -1,4 +1,4 @@
-# KochBrowser 0.4.0
+# KochBrowser 0.5.0
 
 Экспериментальный Android-браузер на Kotlin, Jetpack Compose, Material 3 и Mozilla GeckoView. Независимая реализация, без копирования исходников Cat Browser (у него не заявлена лицензия на собственный код). Логотип предоставлен пользователем и выровнен в квадрат.
 
@@ -20,7 +20,7 @@ gradle :app:testDebugUnitTest :app:assembleDebug
 APK ожидается в `app/build/outputs/apk/debug/`.
 
 ### GitHub Actions
-Создайте новый репозиторий, загрузите **содержимое** архива (включая скрытый каталог `.github`) в корень ветки main. Workflow `KochBrowser Android` автоматически попытается выполнить тесты и сборку при push в main; также доступен Run workflow. После успешной сборки скачайте артефакт `KochBrowser-0.4-arm64-debug`. Это отладочная подпись; для обновлений без переустановки необходимо один раз создать собственный release keystore, хранить его вне репозитория и использовать при каждой релизной сборке. Не публикуйте приватные ключи и пароли.
+Создайте новый репозиторий, загрузите **содержимое** архива (включая скрытый каталог `.github`) в корень ветки main. Workflow `KochBrowser Android` автоматически попытается выполнить тесты и сборку при push в main; также доступен Run workflow. После успешной сборки скачайте артефакт `KochBrowser-0.5-arm64-debug`. Это отладочная подпись; для обновлений без переустановки необходимо один раз создать собственный release keystore, хранить его вне репозитория и использовать при каждой релизной сборке. Не публикуйте приватные ключи и пароли.
 
 ## Статус
 Полная сборка и проверка на устройстве не выполнялись: в среде создания нет Android SDK, Gradle и сети для загрузки зависимостей. Это исходный проект, не готовый APK. Интеграции расширений, загрузок, файловых диалогов, разрешений сайтов, синхронизации, полноценного восстановления сессий и обновлений движка предстоит реализовать и протестировать. Попапы/новые окна сайтов пока не обслуживаются. Приватный режим не делает пользователя анонимным в сети. Не используйте непроверенную сборку для чувствительных данных. Скорость, расход памяти и размер необходимо измерять на физическом устройстве.
@@ -36,3 +36,6 @@ Mozilla GeckoView — MPL 2.0 (https://www.mozilla.org/MPL/2.0/); AndroidX и Je
 
 ## UI 0.4
 Real site icons are fetched at build time as PNG/ICO/WebP and packed as PNG; see scripts/fetch_site_icons.py and generated site-icons/sources.json. If an icon cannot be downloaded, a generic globe is shown. No icon service requests at runtime. For a local build run `python3 -m pip install Pillow==11.3.0` and `python3 scripts/fetch_site_icons.py` before Gradle. Adds custom shortcuts, ordering, local wallpaper, tab filtering and reopening, share page, and a configurable warm session budget. Tabs restore URL only after unloading. Brand names and assets remain the property of their respective owners.
+
+## UI 0.5 — Koch Motion
+Spring press feedback, staged homepage entry, animated tab counter, focus and progress, animated list changes and live appearance preview. Configurable Smooth / Expressive / Off motion. GeckoView itself remains a single native view (no concurrent animated copies of sessions). System duration scale is respected by Compose animations. On-device visual performance is not yet measured.

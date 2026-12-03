@@ -1,5 +1,7 @@
 package dev.w0rd3r.kochbrowser
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -85,7 +87,7 @@ private fun ToggleLine(title: String, value: Boolean, onChange: (Boolean)->Unit)
 }
 @Composable
 private fun SettingGroup(title: String, content: @Composable ColumnScope.()->Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.kochEnter(1), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Card(shape = RoundedCornerShape(24.dp)) { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) }
     }
@@ -100,7 +102,7 @@ fun AppearanceScreen(state: BrowserState) {
     val update = state::updateAppearance
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
         item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(homePalette(a.background,dark,colors))).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(Modifier.fillMaxWidth().animateContentSize(kochSpring()).clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(homePalette(a.background,dark,colors))).padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (a.homeTop) PreviewAddress(a)
                 if (a.logo) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Image(painterResource(R.drawable.koch_logo), null, Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))); Text("KochBrowser", style = MaterialTheme.typography.titleLarge) }
                 if (a.shortcuts) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {

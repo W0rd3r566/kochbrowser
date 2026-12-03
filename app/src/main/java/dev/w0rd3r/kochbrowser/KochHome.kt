@@ -1,6 +1,8 @@
 package dev.w0rd3r.kochbrowser
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,7 +34,15 @@ fun KochIcon(id: Int, description: String?, modifier: Modifier = Modifier) {
 @Composable
 fun TabCountIcon(count: Int) {
     Box(Modifier.size(25.dp).border(2.dp, MaterialTheme.colorScheme.onSurface, RoundedCornerShape(6.dp)).semantics { contentDescription = "Вкладки: $count" }, contentAlignment = Alignment.Center) {
-        Text(count.toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        val inSlide = kochTween<androidx.compose.ui.unit.IntOffset>(180)
+        val outSlide = kochTween<androidx.compose.ui.unit.IntOffset>(160)
+        val inFade = kochTween<Float>(140)
+        val outFade = kochTween<Float>(100)
+        AnimatedContent(targetState = count, transitionSpec = {
+            (slideInVertically(inSlide) { it / 2 } + fadeIn(inFade)) togetherWith (slideOutVertically(outSlide) { -it / 2 } + fadeOut(outFade))
+        }, label = "tab count") { value ->
+            Text(value.toString(), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
@@ -40,7 +50,9 @@ fun TabCountIcon(count: Int) {
 fun SearchBrand(search: String) {
     val id = when (search) { "DuckDuckGo" -> "duckduckgo"; "Brave" -> "brave"; else -> "google" }
     Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
-        BrandImage(id, search, Modifier.size(26.dp).clip(CircleShape))
+        Crossfade(targetState = id, animationSpec = kochTween(180), label = "search brand") { brand ->
+            BrandImage(brand, search, Modifier.size(26.dp).clip(CircleShape))
+        }
     }
 }
 
@@ -77,12 +89,12 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
     ) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                if (!privateMode) IconButton(onClick = { editing = true }) { KochIcon(R.drawable.ic_settings, "Настроить ярлыки") }
-                IconButton(onClick = { state.add(!privateMode) }) { KochIcon(if (privateMode) R.drawable.ic_add else R.drawable.ic_private, if (privateMode) "Обычная вкладка" else "Приватная вкладка") }
+                if (!privateMode) KochIconButton(onClick = { editing = true }) { KochIcon(R.drawable.ic_settings, "Настроить ярлыки") }
+                KochIconButton(onClick = { state.add(!privateMode) }) { KochIcon(if (privateMode) R.drawable.ic_add else R.drawable.ic_private, if (privateMode) "Обычная вкладка" else "Приватная вкладка") }
             }
         }
         if (privateMode || config.logo) item {
-            Row(Modifier.padding(top = 12.dp, bottom = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.kochEnter(1).padding(top = 12.dp, bottom = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (privateMode) KochIcon(R.drawable.ic_private, null, Modifier)
                 else Image(painterResource(R.drawable.koch_logo), contentDescription = "Логотип KochBrowser", modifier = Modifier.size(56.dp).clip(RoundedCornerShape(17.dp)))
                 Text(if (privateMode) "Приватный режим" else "KochBrowser", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -91,11 +103,12 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
         if (privateMode) {
             item { Text("История этой вкладки не сохраняется.", color = colors.onSurfaceVariant, textAlign = TextAlign.Center) }
         } else if (config.shortcuts) {
-            entries.chunked(config.columns).forEach { group ->
-                item {
+            entries.chunked(config.columns).forEachIndexed { rowIndex, group ->
+                item(key = "row-" + group.joinToString("|") { it.url }) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        group.forEach { link ->
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { navigate(link.url) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        group.forEachIndexed { index, link ->
+                            key(link.url) {
+                            Column(Modifier.weight(1f).kochEnter(2 + rowIndex * config.columns + index).clip(RoundedCornerShape(16.dp)).kochPress { navigate(link.url) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     val tileSize = minOf(config.iconSize.dp, maxWidth)
                                     val shape = shortcutShape(config.iconShape)
@@ -108,6 +121,7 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
                                     Text(link.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                                 }
                             }
+                            }
                         }
                         repeat(config.columns - group.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -118,7 +132,8 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
             }
             if (available.size > config.columns * 2) item {
                 TextButton(onClick = { expanded = !expanded }) {
-                    KochIcon(R.drawable.ic_expand, null)
+                    val rotation by animateFloatAsState(if (expanded) 180f else 0f, kochSpring(), label = "expand arrow")
+                    KochIcon(R.drawable.ic_expand, null, Modifier.graphicsLayer { rotationZ = rotation })
                     Spacer(Modifier.width(6.dp))
                     Text(if (expanded) "Свернуть" else "Показать все")
                 }
@@ -126,7 +141,7 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
             }
         }
         if (config.shield) item {
-            Surface(shape = CircleShape, color = colors.surfaceVariant, modifier = Modifier.padding(vertical = 8.dp)) {
+            Surface(shape = CircleShape, color = colors.surfaceVariant, modifier = Modifier.kochEnter(5).padding(vertical = 8.dp)) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
                     Text(if (state.tracking) "Защита от трекеров включена" else "Защита от трекеров отключена", style = MaterialTheme.typography.bodyMedium)

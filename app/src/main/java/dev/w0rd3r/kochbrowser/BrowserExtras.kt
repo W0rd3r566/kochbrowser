@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -56,7 +58,7 @@ fun ShortcutEditor(state: BrowserState, dismiss: () -> Unit) {
                     Button(onClick = { if (state.addShortcut(name, url)) { name = ""; url = ""; invalid = false } else invalid = true }, modifier = Modifier.fillMaxWidth()) { Text("Добавить") }
                 }
                 items(state.homeLinks, key = { it.url }) { link ->
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().animateItem()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             BrandImage(link.icon, null, Modifier.size(26.dp).clip(CircleShape))
                             Spacer(Modifier.width(8.dp))
@@ -98,12 +100,13 @@ fun TabLibrary(state: BrowserState, open: () -> Unit) {
         if (shown.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("Нет вкладок") }
         else LazyVerticalGrid(columns = GridCells.Fixed(if (grid) 2 else 1), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(shown, key = { it.id }) { tab ->
-                Card(onClick = { state.select(tab); open() }, colors = CardDefaults.cardColors(containerColor = if (tab.id == state.selected) colors.secondaryContainer else colors.surfaceVariant)) {
-                    Column(Modifier.padding(12.dp)) {
+                val tileColor by animateColorAsState(if (tab.id == state.selected) colors.secondaryContainer else colors.surfaceVariant, kochTween(220), label = "tab color")
+                Card(modifier = Modifier.animateItem().kochEnter(1), colors = CardDefaults.cardColors(containerColor = tileColor)) {
+                    Column(Modifier.kochPress { state.select(tab); open() }.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             BrandImage(siteIconKey(tab.url), null, Modifier.size(28.dp))
                             Spacer(Modifier.weight(1f))
-                            IconButton(onClick = { state.close(tab) }) { KochIcon(R.drawable.ic_close, "Закрыть") }
+                            KochIconButton(onClick = { state.close(tab) }) { KochIcon(R.drawable.ic_close, "Закрыть") }
                         }
                         Text(tab.title.ifBlank { if (tab.url.isBlank()) "Новая вкладка" else tab.url }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(tab.url.ifBlank { "Главная" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -127,8 +130,8 @@ fun PageLibrary(state: BrowserState, bookmarks: Boolean, open: () -> Unit) {
         if (urls.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Text("Ничего не найдено") }
         else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(urls, key = { it }) { url ->
-                Card(onClick = { state.navigate(url); open() }) {
-                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Card(modifier = Modifier.animateItem()) {
+                    Row(Modifier.fillMaxWidth().kochPress { state.navigate(url); open() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         BrandImage(siteIconKey(url), null, Modifier.size(30.dp))
                         Spacer(Modifier.width(12.dp))
                         Text(url, Modifier.weight(1f), maxLines = 3, overflow = TextOverflow.Ellipsis)

@@ -11,8 +11,8 @@ android {
         applicationId = "dev.w0rd3r.kochbrowser"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     buildFeatures { compose = true }
@@ -28,6 +28,7 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.animation:animation")
     implementation("androidx.compose.material3:material3")
     implementation("org.mozilla.geckoview:geckoview-arm64-v8a:161.0.20261118180411")
     testImplementation("junit:junit:4.13.2")

@@ -21,6 +21,8 @@ class BrowserState(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("browser", Context.MODE_PRIVATE)
     private val runtime by lazy { GeckoRuntime.getDefault(app) }
+    var motion by mutableStateOf(runCatching { MotionMode.valueOf(prefs.getString("motion_mode","Smooth") ?: "Smooth") }.getOrDefault(MotionMode.Smooth)); private set
+    fun updateMotion(mode: MotionMode) { motion = mode; prefs.edit().putString("motion_mode", mode.name).apply() }
     val tabs = mutableStateListOf<BrowserTab>()
     private val customLinks = mutableStateListOf<Shortcut>()
     private val linkOrder = mutableStateListOf<String>()
