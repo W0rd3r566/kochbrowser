@@ -1,0 +1,117 @@
+package dev.w0rd3r.kochbrowser
+
+import android.content.Context
+import androidx.compose.runtime.*
+import org.mozilla.geckoview.*
+import org.json.JSONArray
+import java.util.UUID
+
+class BrowserTab(val privateMode: Boolean = false, initialUrl: String = "") {
+    val id = UUID.randomUUID().toString()
+    var url by mutableStateOf(initialUrl)
+    var title by mutableStateOf("")
+    var progress by mutableIntStateOf(100)
+    var canBack by mutableStateOf(false)
+    var canForward by mutableStateOf(false)
+    var session: GeckoSession? = null
+}
+
+class BrowserState(context: Context) {
+    private val app = context.applicationContext
+    private val prefs = app.getSharedPreferences("browser", Context.MODE_PRIVATE)
+    private val runtime by lazy { GeckoRuntime.getDefault(app) }
+    val tabs = mutableStateListOf<BrowserTab>()
+    val bookmarks = mutableStateListOf<String>()
+    val history = mutableStateListOf<String>()
+    var selected by mutableStateOf(""); private set
+    var search by mutableStateOf(prefs.getString("search", "Google") ?: "Google"); private set
+    var bottomBar by mutableStateOf(prefs.getBoolean("bottom", true)); private set
+    var theme by mutableStateOf(prefs.getString("theme", "Dark") ?: "Dark"); private set
+    var tracking by mutableStateOf(prefs.getBoolean("tracking", true)); private set
+    var error by mutableStateOf<String?>(null)
+    val current get() = tabs.first { it.id == selected }
+    init {
+        bookmarks.addAll(read("bookmarks")); history.addAll(read("history"))
+        tabs.addAll(read("tabs").filter(Address::web).take(16).map { BrowserTab(initialUrl = it) })
+        if (tabs.isEmpty()) tabs.add(BrowserTab())
+        selected = tabs.first().id
+    }
+    private fun read(key: String): List<String> = runCatching {
+        val a = JSONArray(prefs.getString(key, "[]")); List(a.length()) { a.getString(it) }
+    }.getOrDefault(emptyList())
+    private fun save(key: String, values: List<String>) { prefs.edit().putString(key, JSONArray(values).toString()).apply() }
+    private fun persistTabs() = save("tabs", tabs.filterNot { it.privateMode }.map { it.url }.filter(Address::web))
+    fun updateSearch(value: String) { search = value; prefs.edit().putString("search", value).apply() }
+    fun toggleBar() { bottomBar = !bottomBar; prefs.edit().putBoolean("bottom", bottomBar).apply() }
+    fun updateTheme(value: String) { theme = value; prefs.edit().putString("theme", value).apply() }
+    fun toggleTracking() {
+        tracking = !tracking; prefs.edit().putBoolean("tracking", tracking).apply()
+        tabs.forEach { it.session?.settings?.useTrackingProtection = tracking }
+    }
+    fun ensure(tab: BrowserTab): GeckoSession {
+        tab.session?.let { return it }
+        val s = GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(tab.privateMode).useTrackingProtection(tracking).build())
+        s.navigationDelegate = object : GeckoSession.NavigationDelegate {
+            override fun onLocationChange(session: GeckoSession, url: String?, perms: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
+                if (url != null && Address.web(url)) {
+                    tab.url = url
+                    if (!tab.privateMode) {
+                        history.remove(url); history.add(0, url)
+                        while (history.size > 200) history.removeAt(history.lastIndex)
+                        save("history", history); persistTabs()
+                    }
+                }
+            }
+            override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) { tab.canBack = canGoBack }
+            override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) { tab.canForward = canGoForward }
+        }
+        s.progressDelegate = object : GeckoSession.ProgressDelegate {
+            override fun onProgressChange(session: GeckoSession, progress: Int) { tab.progress = progress }
+            override fun onPageStop(session: GeckoSession, success: Boolean) { tab.progress = 100 }
+        }
+        s.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onTitleChange(session: GeckoSession, title: String?) { tab.title = title.orEmpty() }
+        }
+        tab.session = s
+        s.open(runtime)
+        if (tab.url.isNotEmpty()) s.loadUri(tab.url)
+        s.setActive(tab.id == selected)
+        return s
+    }
+    fun select(tab: BrowserTab) {
+        if (tab.id == selected) return
+        current.session?.setActive(false); selected = tab.id; tab.session?.setActive(true)
+    }
+    fun add(privateMode: Boolean = false) {
+        if (tabs.size >= 16) { error = "Максимум 16 вкладок"; return }
+        val tab = BrowserTab(privateMode); tabs.add(tab); select(tab)
+    }
+    fun close(tab: BrowserTab) {
+        if (tab.id == selected) {
+            if (tabs.size == 1) tabs.add(BrowserTab())
+            select(tabs.first { it.id != tab.id })
+        }
+        tabs.remove(tab); tab.session?.close(); tab.session = null; persistTabs()
+    }
+    fun navigate(text: String) {
+        val url = Address.resolve(text, search) ?: run { error = "Недопустимый адрес"; return }
+        val tab = current
+        if (tab.session == null) { tab.url = url; ensure(tab) } else { tab.url = url; tab.session?.loadUri(url) }
+        persistTabs()
+    }
+    fun home() {
+        val tab = current
+        tab.session?.close(); tab.session = null; tab.url = ""; tab.title = ""; tab.canBack = false; tab.canForward = false; tab.progress = 100; persistTabs()
+    }
+    fun toggleBookmark() {
+        val tab = current
+        if (tab.privateMode || !Address.web(tab.url)) return
+        if (!bookmarks.remove(tab.url)) bookmarks.add(0, tab.url)
+        save("bookmarks", bookmarks)
+    }
+    fun clearHistory() { history.clear(); save("history", history) }
+    fun deactivate() { tabs.forEach { it.session?.setActive(false) } }
+    fun resume() { current.session?.setActive(true) }
+    fun trim() { tabs.filter { it.id != selected }.forEach { it.session?.close(); it.session = null; it.canBack = false; it.canForward = false } }
+    fun dispose() { tabs.forEach { it.session?.close(); it.session = null } }
+}
