@@ -174,13 +174,13 @@ fun WallpaperSettings(state: BrowserState) {
                     true
                 }.getOrElse { temp.delete(); false }
             }
-            if (saved) state.setWallpaper(true) else state.error = "Не удалось открыть изображение"
+            if (saved) state.updateWallpaper(true) else state.error = "Не удалось открыть изображение"
         }
     }
     Button(onClick = { picker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) { Text("Выбрать фото") }
     if (state.wallpaper) {
         Text("Затемнение · " + (state.wallpaperDim * 100).toInt() + "%")
-        Slider(value = state.wallpaperDim, onValueChange = state::setWallpaperDim, valueRange = 0.2f..0.9f)
-        OutlinedButton(onClick = { state.setWallpaper(false); state.wallpaperFile.delete() }, modifier = Modifier.fillMaxWidth()) { Text("Удалить обои") }
+        Slider(value = state.wallpaperDim, onValueChange = state::updateWallpaperDim, valueRange = 0.2f..0.9f)
+        OutlinedButton(onClick = { state.updateWallpaper(false); state.wallpaperFile.delete() }, modifier = Modifier.fillMaxWidth()) { Text("Удалить обои") }
     }
 }

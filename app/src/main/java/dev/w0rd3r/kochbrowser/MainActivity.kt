@@ -193,7 +193,7 @@ fun Settings(state: BrowserState, openAppearance: () -> Unit) {
         item { Card { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text("Память",style=MaterialTheme.typography.titleMedium)
             Text("Активных сессий в памяти: ${state.warmLimit}")
-            Slider(value=state.warmLimit.toFloat(),onValueChange={state.setWarmLimit(it.toInt())},valueRange=1f..16f,steps=14)
+            Slider(value=state.warmLimit.toFloat(),onValueChange={state.updateWarmLimit(it.toInt())},valueRange=1f..16f,steps=14)
             Text("При выгрузке вкладка сохраняет URL, но может потерять состояние страницы.",style=MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick=state::trim,modifier=Modifier.fillMaxWidth()){Text("Выгрузить фоновые вкладки")}
         } } }

@@ -29,12 +29,12 @@ class BrowserState(context: Context) {
         return all.sortedBy { val index = linkOrder.indexOf(it.url); if (index < 0) Int.MAX_VALUE else index }
     }
     var warmLimit by mutableIntStateOf(prefs.getInt("warm_limit", 3).coerceIn(1, 16)); private set
-    fun setWarmLimit(limit: Int) { warmLimit = limit.coerceIn(1,16); prefs.edit().putInt("warm_limit",warmLimit).apply() }
+    fun updateWarmLimit(limit: Int) { warmLimit = limit.coerceIn(1,16); prefs.edit().putInt("warm_limit",warmLimit).apply() }
     var wallpaper by mutableStateOf(prefs.getBoolean("wallpaper",false)); private set
     var wallpaperDim by mutableFloatStateOf(prefs.getFloat("wallpaper_dim",0.55f).coerceIn(0.2f,0.9f)); private set
     var wallpaperVersion by mutableIntStateOf(0); private set
-    fun setWallpaper(enabled:Boolean) { wallpaper = enabled; wallpaperVersion++; prefs.edit().putBoolean("wallpaper",enabled).apply() }
-    fun setWallpaperDim(dim:Float) { wallpaperDim = dim.coerceIn(0.2f,0.9f); prefs.edit().putFloat("wallpaper_dim",wallpaperDim).apply() }
+    fun updateWallpaper(enabled:Boolean) { wallpaper = enabled; wallpaperVersion++; prefs.edit().putBoolean("wallpaper",enabled).apply() }
+    fun updateWallpaperDim(dim:Float) { wallpaperDim = dim.coerceIn(0.2f,0.9f); prefs.edit().putFloat("wallpaper_dim",wallpaperDim).apply() }
     val wallpaperFile get() = java.io.File(app.filesDir,"home_wallpaper.jpg")
     private var lastClosedUrl: String? = null
     var canUndoClose by mutableStateOf(false); private set
