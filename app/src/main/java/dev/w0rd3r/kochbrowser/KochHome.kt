@@ -94,7 +94,7 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
             }
         }
         if (privateMode || config.logo) item {
-            Row(Modifier.animateEntry(1).padding(top = 12.dp, bottom = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.padding(top = 12.dp, bottom = 36.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (privateMode) KochIcon(R.drawable.ic_private, null, Modifier)
                 else Image(painterResource(R.drawable.koch_logo), contentDescription = "Логотип KochBrowser", modifier = Modifier.size(56.dp).clip(RoundedCornerShape(17.dp)))
                 Text(if (privateMode) "Приватный режим" else "KochBrowser", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -108,7 +108,7 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         group.forEachIndexed { index, link ->
                             key(link.url) {
-                            Column(Modifier.weight(1f).animateEntry(2 + rowIndex * config.columns + index).clip(RoundedCornerShape(16.dp)).animatedClickable { navigate(link.url) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).animatedClickable { navigate(link.url) }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     val tileSize = minOf(config.iconSize.dp, maxWidth)
                                     val shape = shortcutShape(config.iconShape)
@@ -141,7 +141,7 @@ fun HomePage(state: BrowserState, navigate: (String) -> Unit) {
             }
         }
         if (config.shield) item {
-            Surface(shape = CircleShape, color = colors.surfaceVariant, modifier = Modifier.animateEntry(5).padding(vertical = 8.dp)) {
+            Surface(shape = CircleShape, color = colors.surfaceVariant, modifier = Modifier.padding(vertical = 8.dp)) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(painterResource(R.drawable.ic_shield), contentDescription = null, tint = colors.primary, modifier = Modifier.size(22.dp))
                     Text(if (state.tracking) "Защита от трекеров включена" else "Защита от трекеров отключена", style = MaterialTheme.typography.bodyMedium)

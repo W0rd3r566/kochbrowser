@@ -1,4 +1,4 @@
-# KochBrowser 0.5.1
+# KochBrowser 0.6.0
 
 Экспериментальный Android-браузер на Kotlin, Jetpack Compose, Material 3 и Mozilla GeckoView. Независимая реализация, без копирования исходников Cat Browser (у него не заявлена лицензия на собственный код). Логотип предоставлен пользователем и выровнен в квадрат.
 
@@ -20,7 +20,7 @@ gradle :app:testDebugUnitTest :app:assembleDebug
 APK ожидается в `app/build/outputs/apk/debug/`.
 
 ### GitHub Actions
-Создайте новый репозиторий, загрузите **содержимое** архива (включая скрытый каталог `.github`) в корень ветки main. Workflow `KochBrowser Android` автоматически попытается выполнить тесты и сборку при push в main; также доступен Run workflow. После успешной сборки скачайте артефакт `KochBrowser-0.5.1-arm64-debug`. Это отладочная подпись; для обновлений без переустановки необходимо один раз создать собственный release keystore, хранить его вне репозитория и использовать при каждой релизной сборке. Не публикуйте приватные ключи и пароли.
+Создайте новый репозиторий, загрузите **содержимое** архива (включая скрытый каталог `.github`) в корень ветки main. Workflow `KochBrowser Android` автоматически попытается выполнить тесты и сборку при push в main; также доступен Run workflow. После успешной сборки скачайте артефакт `KochBrowser-0.6-arm64-debug`. Это отладочная подпись; для обновлений без переустановки необходимо один раз создать собственный release keystore, хранить его вне репозитория и использовать при каждой релизной сборке. Не публикуйте приватные ключи и пароли.
 
 ## Статус
 Полная сборка и проверка на устройстве не выполнялись: в среде создания нет Android SDK, Gradle и сети для загрузки зависимостей. Это исходный проект, не готовый APK. Интеграции расширений, загрузок, файловых диалогов, разрешений сайтов, синхронизации, полноценного восстановления сессий и обновлений движка предстоит реализовать и протестировать. Попапы/новые окна сайтов пока не обслуживаются. Приватный режим не делает пользователя анонимным в сети. Не используйте непроверенную сборку для чувствительных данных. Скорость, расход памяти и размер необходимо измерять на физическом устройстве.
@@ -39,3 +39,6 @@ Real site icons are fetched at build time as PNG/ICO/WebP and packed as PNG; see
 
 ## UI 0.5 — Анимации
 Spring press feedback, staged homepage entry, animated tab counter, focus and progress, animated list changes and live appearance preview. Configurable Smooth / Expressive / Off motion. GeckoView itself remains a single native view (no concurrent animated copies of sessions). System duration scale is respected by Compose animations. On-device visual performance is not yet measured.
+
+## UI 0.6
+Separate settings categories, explanatory labels and previews. Removed cascading per-item entry effects, excessive button scaling, address field scaling and loading-bar layout shifts. GeckoView and icon pipeline unchanged.

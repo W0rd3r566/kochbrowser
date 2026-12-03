@@ -76,7 +76,7 @@ fun KochApp(state: BrowserState) {
         val snack = remember { SnackbarHostState() }
         LaunchedEffect(state.error) { state.error?.let { snack.showSnackbar(it); state.error = null } }
         BackHandler(screen != "browser" || tab.canBack || tab.url.isNotEmpty()) {
-            when { screen == "appearance" -> screen = "settings"; screen != "browser" -> screen = "browser"; tab.canBack -> tab.session?.goBack(); else -> state.home() }
+            when { isSettingsPage(screen) -> screen = "settings"; screen != "browser" -> screen = "browser"; tab.canBack -> tab.session?.goBack(); else -> state.home() }
         }
         Scaffold(containerColor = colors.background, snackbarHost = { SnackbarHost(snack) }) { insets ->
             Column(Modifier.fillMaxSize().padding(insets).imePadding()) {
@@ -110,9 +110,10 @@ fun KochApp(state: BrowserState) {
                     }
                     val toolbarTop = if (home) state.appearance.homeTop else !state.bottomBar
                     if (toolbarTop) toolbar()
-                    AnimatedVisibility(visible = !home && tab.progress < 100, enter = fadeIn(motionTween(120)) + expandVertically(motionTween(180)), exit = fadeOut(motionTween(150)) + shrinkVertically(motionTween(180))) {
-                        val progress by animateFloatAsState(tab.progress.coerceIn(0,100) / 100f, animationSpec = motionTween(190), label = "page progress")
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                    if (!home) Box(Modifier.fillMaxWidth().height(2.dp)) {
+                        val progress by animateFloatAsState(tab.progress.coerceIn(0,100) / 100f, animationSpec = motionTween(160), label = "page progress")
+                        val alpha by animateFloatAsState(if (tab.progress < 100) 1f else 0f, animationSpec = motionTween(120), label = "progress visibility")
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxSize().graphicsLayer { this.alpha = alpha }, trackColor = Color.Transparent)
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (home) key(tab.id) { Box(Modifier.fillMaxSize().animateEntry()) { HomePage(state, go) } } else GeckoPage(state, tab)
@@ -132,17 +133,18 @@ fun KochApp(state: BrowserState) {
                 } else {
                     key(screen) {
                     Column(Modifier.fillMaxSize().animateEntry()) {
-                    val title = when(screen) { "tabs" -> "Вкладки"; "bookmarks" -> "Закладки"; "history" -> "История"; "appearance" -> "Оформление"; else -> "Настройки" }
+                    val title = when(screen) { "tabs" -> "Вкладки"; "bookmarks" -> "Закладки"; "history" -> "История"; else -> settingsTitle(screen) }
                     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AnimatedIconButton(onClick = { screen = if (screen == "appearance") "settings" else "browser" }) { KochIcon(R.drawable.ic_back, "Назад") }
+                        AnimatedIconButton(onClick = { screen = if (isSettingsPage(screen)) "settings" else "browser" }) { KochIcon(R.drawable.ic_back, "Назад") }
                         Text(title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                         if (screen == "history") TextButton(onClick = state::clearHistory) { Text("Очистить") }
                     }
                     when(screen) {
                         "tabs" -> TabLibrary(state) { screen = "browser" }
                         "bookmarks", "history" -> PageLibrary(state, screen == "bookmarks") { screen = "browser" }
-                        "appearance" -> AppearanceScreen(state)
-                        else -> Settings(state) { screen = "appearance" }
+                        "appearance", "home_settings", "toolbar_settings" -> AppearanceScreen(state, screen)
+                        "settings" -> SettingsHub(state) { screen = it }
+                        else -> SettingsDetail(state, screen)
                     }
                     }
                     }
@@ -161,11 +163,10 @@ fun AddressBar(tab: BrowserTab, search: String, navigate: (String) -> Unit, modi
     val submit = { navigate(text); focus.clearFocus() }
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val scale by animateFloatAsState(if (focused) 1f else 0.985f, animationSpec = motionSpring(), label = "address focus")
     val radiusValue by animateDpAsState(radius.dp, animationSpec = motionSpring(), label = "address radius")
     val fieldColor by animateColorAsState(if(focused) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant, animationSpec = motionTween(220), label = "address color")
     TextField(
-        value = text, onValueChange = { text = it }, modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+        value = text, onValueChange = { text = it }, modifier = modifier,
         shape = RoundedCornerShape(radiusValue), singleLine = true, interactionSource = interaction,
         placeholder = { Text("Введите запрос или адрес", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium) },
         textStyle = MaterialTheme.typography.bodyMedium,
@@ -194,38 +195,3 @@ fun GeckoPage(state: BrowserState, tab: BrowserTab) {
     })
 }
 
-@Composable
-fun Settings(state: BrowserState, openAppearance: () -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text("Внешний вид", style = MaterialTheme.typography.titleLarge) }
-        item { Card(onClick = openAppearance, modifier = Modifier.animateEntry(1)) { ListItem(headlineContent = { Text("Оформление") }, supportingContent = { Text("Цвета, фон, формы, ярлыки и панели") }, leadingContent = { KochIcon(R.drawable.ic_settings, null) }, trailingContent = { KochIcon(R.drawable.ic_forward, null) }) } }
-        item { Card { Column(Modifier.padding(16.dp)) {
-            Text("Тема")
-            listOf("Dark" to "Тёмная", "Light" to "Светлая", "System" to "Системная / Material You").forEach { (value,label) ->
-                Row(Modifier.fillMaxWidth().clickable { state.updateTheme(value) }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = state.theme == value, onClick = { state.updateTheme(value) }); Text(label) }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("Адресная строка снизу", Modifier.weight(1f)); Switch(checked = state.bottomBar, onCheckedChange = { state.toggleBar() }) }
-        } } }
-        item { Card(shape = RoundedCornerShape(24.dp)) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Анимации", style = MaterialTheme.typography.titleLarge)
-            Text("Интенсивность анимаций · " + state.motion.label, style = MaterialTheme.typography.bodyMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                MotionMode.entries.forEach { mode -> FilterChip(selected = state.motion == mode, onClick = { state.updateMotion(mode) }, label = { Text(mode.label) }, modifier = Modifier.weight(1f)) }
-            }
-            Text("Системная настройка отключения анимаций также учитывается.", style = MaterialTheme.typography.bodySmall)
-            MotionDemo()
-        } } }
-        item { Text("Поиск", style = MaterialTheme.typography.titleLarge) }
-        item { Card { Column(Modifier.padding(16.dp)) { listOf("Google", "DuckDuckGo", "Brave").forEach { value -> Row(Modifier.fillMaxWidth().clickable { state.updateSearch(value) }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = state.search == value, onClick = { state.updateSearch(value) }); Text(value) } } } } }
-        item { Text("Приватность", style = MaterialTheme.typography.titleLarge) }
-        item { Card { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text("Защита от трекеров", Modifier.weight(1f)); Switch(checked = state.tracking, onCheckedChange = { state.toggleTracking() }) } } }
-        item { Card { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-            Text("Производительность",style=MaterialTheme.typography.titleMedium)
-            Text("Активных сессий в памяти: ${state.warmLimit}")
-            Slider(value=state.warmLimit.toFloat(),onValueChange={state.updateWarmLimit(it.toInt())},valueRange=1f..16f,steps=14)
-            Text("При выгрузке вкладка сохраняет URL, но может потерять состояние страницы.",style=MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick=state::trim,modifier=Modifier.fillMaxWidth()){Text("Выгрузить фоновые вкладки")}
-        } } }
-        item { Card { Column(Modifier.padding(16.dp)) { Text("KochBrowser 0.5.1"); Text("GeckoView · ARM64 · Kotlin", style = MaterialTheme.typography.bodySmall); Text("Экспериментальная сборка", style = MaterialTheme.typography.bodySmall) } } }
-    }
-}

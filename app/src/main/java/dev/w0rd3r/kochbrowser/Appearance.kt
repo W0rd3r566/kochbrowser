@@ -87,13 +87,13 @@ private fun ToggleLine(title: String, value: Boolean, onChange: (Boolean)->Unit)
 }
 @Composable
 private fun SettingGroup(title: String, content: @Composable ColumnScope.()->Unit) {
-    Column(Modifier.animateEntry(1), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         Card(shape = RoundedCornerShape(24.dp)) { Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content) }
     }
 }
 @Composable
-fun AppearanceScreen(state: BrowserState) {
+fun AppearanceScreen(state: BrowserState, section: String = "appearance") {
     val a = state.appearance
     val colors = MaterialTheme.colorScheme
     val dark = state.theme == "Dark" || (state.theme == "System" && isSystemInDarkTheme())
@@ -118,9 +118,9 @@ fun AppearanceScreen(state: BrowserState) {
                 if (a.shield) Text("Защита от трекеров", color = colors.primary, style = MaterialTheme.typography.labelMedium)
                 if (!a.homeTop) PreviewAddress(a)
             }
-            Text("Предпросмотр · изменения применяются сразу", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+            Text("Предпросмотр главной · изменения сохраняются сразу", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
         }
-        item { SettingGroup("Цветовая схема") {
+        if (section == "appearance") item { SettingGroup("Цветовая схема") {
             ChoiceRow(listOf("Dark" to "Тёмная", "Light" to "Светлая", "System" to "Material You"), state.theme, state::updateTheme)
             Text("Акцент")
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -130,13 +130,16 @@ fun AppearanceScreen(state: BrowserState) {
             }
             OutlinedButton(onClick = { hex = if (a.accent.startsWith("#")) a.accent else "#D0BCFF"; custom = true }, modifier = Modifier.fillMaxWidth()) { Text("Свой HEX-цвет") }
         } }
-        item { SettingGroup("Фон главной страницы") {
+        if (section == "home_settings") item { SettingGroup("Фон главной страницы") {
             ChoiceRow(listOf("Ocean" to "Океан", "Lavender" to "Лаванда", "Forest" to "Лес", "Sunset" to "Закат", "AMOLED" to "AMOLED (тёмная)", "Plain" to "Однотонный", "System" to "Системный"), a.background) { update(a.copy(background=it)) }
         } }
-        item { SettingGroup("Свои обои") { WallpaperSettings(state) } }
-        item { SettingGroup("Формы и размеры") {
-            Text("Скругление адресной строки · ${a.radius} dp")
+        if (section == "home_settings") item { SettingGroup("Свои обои") { WallpaperSettings(state) } }
+        if (section == "toolbar_settings") item { SettingGroup("Форма адресной строки") {
+            Text("Скругление · ${a.radius} dp")
             Slider(value=a.radius.toFloat(), onValueChange={update(a.copy(radius=it.toInt()))}, valueRange=0f..32f, steps=7)
+            Text("0 — прямые углы, 32 — максимально круглые.", style = MaterialTheme.typography.bodySmall)
+        } }
+        if (section == "home_settings") item { SettingGroup("Ярлыки сайтов") {
             Text("Размер ярлыков · ${a.iconSize} dp")
             Slider(value=a.iconSize.toFloat(), onValueChange={update(a.copy(iconSize=it.toInt()))}, valueRange=40f..72f, steps=7)
             Text("Форма ярлыков")
@@ -145,15 +148,20 @@ fun AppearanceScreen(state: BrowserState) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (3..5).forEach { n -> FilterChip(selected=a.columns==n, onClick={update(a.copy(columns=n))}, label={Text("$n")}) } }
             ToggleLine("Подписи ярлыков", a.labels) { update(a.copy(labels=it)) }
         } }
-        item { SettingGroup("Компоновка") {
-            ToggleLine("Адресная строка сверху на главной", a.homeTop) { update(a.copy(homeTop=it)) }
-            ToggleLine("Адресная строка снизу на сайтах", state.bottomBar) { state.toggleBar() }
-            ToggleLine("Панель навигации на сайтах", a.nav) { update(a.copy(nav=it)) }
+        if (section == "toolbar_settings") item { SettingGroup("Расположение") {
+            Text("На главной странице")
+            ChoiceRow(listOf("top" to "Сверху", "bottom" to "Снизу"), if(a.homeTop) "top" else "bottom") { update(a.copy(homeTop=it=="top")) }
+            Text("При просмотре сайтов")
+            ChoiceRow(listOf("top" to "Сверху", "bottom" to "Снизу"), if(state.bottomBar) "bottom" else "top") { if ((it=="bottom") != state.bottomBar) state.toggleBar() }
+            ToggleLine("Панель с кнопками навигации", a.nav) { update(a.copy(nav=it)) }
+            Text("Назад, вперёд, главная, обновить и закладка.", style = MaterialTheme.typography.bodySmall)
+        } }
+        if (section == "home_settings") item { SettingGroup("Показывать на главной") {
             ToggleLine("Логотип браузера", a.logo) { update(a.copy(logo=it)) }
             ToggleLine("Быстрые ссылки", a.shortcuts) { update(a.copy(shortcuts=it)) }
             ToggleLine("Статус защиты", a.shield) { update(a.copy(shield=it)) }
         } }
-        item { SettingGroup("Ярлыки на главной") {
+        if (section == "home_settings") item { SettingGroup("Видимые сайты") {
             state.homeLinks.forEach { link ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
                     BrandImage(link.icon,null,Modifier.size(30.dp).clip(CircleShape)); Spacer(Modifier.width(10.dp))
@@ -162,7 +170,14 @@ fun AppearanceScreen(state: BrowserState) {
                 }
             }
         } }
-        item { OutlinedButton(onClick={update(Appearance())}, modifier=Modifier.fillMaxWidth()) { Text("Сбросить кастомизацию") } }
+        item { OutlinedButton(onClick={
+            val defaults=Appearance()
+            when(section) {
+                "appearance" -> { update(a.copy(accent=defaults.accent)); state.updateTheme("System") }
+                "home_settings" -> { update(a.copy(background=defaults.background,iconSize=defaults.iconSize,columns=defaults.columns,iconShape=defaults.iconShape,labels=defaults.labels,logo=defaults.logo,shortcuts=defaults.shortcuts,shield=defaults.shield,hidden=defaults.hidden)); state.updateWallpaper(false) }
+                "toolbar_settings" -> { update(a.copy(radius=defaults.radius,nav=defaults.nav,homeTop=defaults.homeTop)); if(!state.bottomBar) state.toggleBar() }
+            }
+        }, modifier=Modifier.fillMaxWidth()) { Text("Сбросить настройки этого раздела") } }
     }
     if(custom) AlertDialog(onDismissRequest={custom=false}, title={Text("Свой акцент")}, text={OutlinedTextField(value=hex,onValueChange={hex=it.take(7)},label={Text("#RRGGBB")},singleLine=true,isError=!hex.matches(Regex("#[0-9a-fA-F]{6}")))}, confirmButton={TextButton(enabled=hex.matches(Regex("#[0-9a-fA-F]{6}")),onClick={update(a.copy(accent=hex));custom=false}){Text("Применить")}},dismissButton={TextButton(onClick={custom=false}){Text("Отмена")}})
 }

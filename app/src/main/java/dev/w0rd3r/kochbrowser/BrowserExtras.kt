@@ -101,7 +101,7 @@ fun TabLibrary(state: BrowserState, open: () -> Unit) {
         else LazyVerticalGrid(columns = GridCells.Fixed(if (grid) 2 else 1), modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(shown, key = { it.id }) { tab ->
                 val tileColor by animateColorAsState(if (tab.id == state.selected) colors.secondaryContainer else colors.surfaceVariant, motionTween(220), label = "tab color")
-                Card(modifier = Modifier.animateItem().animateEntry(1), colors = CardDefaults.cardColors(containerColor = tileColor)) {
+                Card(modifier = Modifier.animateItem(), colors = CardDefaults.cardColors(containerColor = tileColor)) {
                     Column(Modifier.animatedClickable { state.select(tab); open() }.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             BrandImage(siteIconKey(tab.url), null, Modifier.size(28.dp))
