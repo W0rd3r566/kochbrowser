@@ -1,0 +1,1 @@
+PNG assets generated before APK build by scripts/fetch_site_icons.py. Favicons belong to their respective owners; they identify the linked sites, not KochBrowser itself. See generated sources.json for exact URLs. No SVG renderer, emoji logos or network requests to icon services on the phone.

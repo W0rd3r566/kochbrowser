@@ -25,9 +25,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.6.0'
+      - name: Fetch real raster site icons
+        run: |
+          python3 -m venv "$RUNNER_TEMP/icon-env"
+          "$RUNNER_TEMP/icon-env/bin/pip" install Pillow==11.3.0
+          "$RUNNER_TEMP/icon-env/bin/python" scripts/fetch_site_icons.py
       - run: gradle :app:testDebugUnitTest :app:assembleDebug --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: KochBrowser-0.3-arm64-debug
+          name: KochBrowser-0.4-arm64-debug
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error

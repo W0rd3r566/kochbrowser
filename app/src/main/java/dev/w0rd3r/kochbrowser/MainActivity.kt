@@ -65,6 +65,7 @@ fun KochApp(state: BrowserState) {
         var screen by remember { mutableStateOf("browser") }
         var menu by remember { mutableStateOf(false) }
         val tab = state.current
+        LaunchedEffect(tab.id, state.warmLimit, screen) { if (screen == "browser") { kotlinx.coroutines.delay(250); state.enforceMemoryBudget() } }
         val snack = remember { SnackbarHostState() }
         LaunchedEffect(state.error) { state.error?.let { snack.showSnackbar(it); state.error = null } }
         BackHandler(screen != "browser" || tab.canBack || tab.url.isNotEmpty()) {
@@ -89,6 +90,12 @@ fun KochApp(state: BrowserState) {
                                     DropdownMenuItem(text = { Text(if (tab.url in state.bookmarks) "Удалить закладку" else "Добавить закладку") }, leadingIcon = { KochIcon(R.drawable.ic_bookmark, null) }, enabled = !tab.privateMode && tab.url.isNotEmpty(), onClick = { state.toggleBookmark(); menu = false })
                                     DropdownMenuItem(text = { Text("Закладки") }, leadingIcon = { KochIcon(R.drawable.ic_bookmark, null) }, onClick = { action("bookmarks") })
                                     DropdownMenuItem(text = { Text("История") }, leadingIcon = { KochIcon(R.drawable.ic_history, null) }, onClick = { action("history") })
+                                    DropdownMenuItem(text = { Text("Поделиться страницей") }, enabled = tab.url.isNotEmpty(), onClick = {
+                                        menu = false
+                                        val share = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,tab.url)
+                                        ctx.startActivity(Intent.createChooser(share,"Поделиться"))
+                                    })
+                                    DropdownMenuItem(text = { Text("Открыть закрытую вкладку") }, enabled = state.canUndoClose && !tab.privateMode, onClick = { state.undoClose(); menu = false })
                                     DropdownMenuItem(text = { Text("Настройки") }, leadingIcon = { KochIcon(R.drawable.ic_settings, null) }, onClick = { action("settings") })
                                 }
                             }
@@ -120,32 +127,8 @@ fun KochApp(state: BrowserState) {
                         if (screen == "history") TextButton(onClick = state::clearHistory) { Text("Очистить") }
                     }
                     when(screen) {
-                        "tabs" -> {
-                            LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                items(state.tabs, key = { it.id }) { item ->
-                                    Card(onClick = { state.select(item); screen = "browser" }, colors = CardDefaults.cardColors(containerColor = if (item.id == tab.id) colors.secondaryContainer else colors.surfaceVariant)) {
-                                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(if (item.privateMode) "Приватная · ${item.title.ifBlank { "Вкладка" }}" else item.title.ifBlank { "Новая вкладка" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(item.url.ifBlank { "Главная страница" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                            }
-                                            IconButton(onClick = { state.close(item) }) { KochIcon(R.drawable.ic_close, "Закрыть вкладку") }
-                                        }
-                                    }
-                                }
-                            }
-                            Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(onClick = { state.add(); screen = "browser" }, modifier = Modifier.weight(1f)) { Text("+ Вкладка") }
-                                FilledTonalButton(onClick = { state.add(true); screen = "browser" }, modifier = Modifier.weight(1f)) { Text("+ Приватная") }
-                            }
-                        }
-                        "bookmarks", "history" -> {
-                            val entries = if (screen == "bookmarks") state.bookmarks else state.history
-                            if (entries.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Пока ничего нет") }
-                            else LazyColumn(contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                items(entries, key = { it }) { url -> Card(onClick = { state.navigate(url); screen = "browser" }) { Text(url, Modifier.fillMaxWidth().padding(18.dp), maxLines = 3, overflow = TextOverflow.Ellipsis) } }
-                            }
-                        }
+                        "tabs" -> TabLibrary(state) { screen = "browser" }
+                        "bookmarks", "history" -> PageLibrary(state, screen == "bookmarks") { screen = "browser" }
                         "appearance" -> AppearanceScreen(state)
                         else -> Settings(state) { screen = "appearance" }
                     }
@@ -207,7 +190,13 @@ fun Settings(state: BrowserState, openAppearance: () -> Unit) {
         item { Card { Column(Modifier.padding(16.dp)) { listOf("Google", "DuckDuckGo", "Brave").forEach { value -> Row(Modifier.fillMaxWidth().clickable { state.updateSearch(value) }, verticalAlignment = Alignment.CenterVertically) { RadioButton(selected = state.search == value, onClick = { state.updateSearch(value) }); Text(value) } } } } }
         item { Text("Приватность", style = MaterialTheme.typography.titleLarge) }
         item { Card { Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Text("Защита от трекеров", Modifier.weight(1f)); Switch(checked = state.tracking, onCheckedChange = { state.toggleTracking() }) } } }
-        item { OutlinedButton(onClick = state::trim, modifier = Modifier.fillMaxWidth()) { Text("Выгрузить фоновые вкладки") } }
-        item { Card { Column(Modifier.padding(16.dp)) { Text("KochBrowser 0.3.0"); Text("GeckoView · ARM64 · Kotlin", style = MaterialTheme.typography.bodySmall); Text("Экспериментальная сборка", style = MaterialTheme.typography.bodySmall) } } }
+        item { Card { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("Память",style=MaterialTheme.typography.titleMedium)
+            Text("Активных сессий в памяти: ${state.warmLimit}")
+            Slider(value=state.warmLimit.toFloat(),onValueChange={state.setWarmLimit(it.toInt())},valueRange=1f..16f,steps=14)
+            Text("При выгрузке вкладка сохраняет URL, но может потерять состояние страницы.",style=MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick=state::trim,modifier=Modifier.fillMaxWidth()){Text("Выгрузить фоновые вкладки")}
+        } } }
+        item { Card { Column(Modifier.padding(16.dp)) { Text("KochBrowser 0.4.0"); Text("GeckoView · ARM64 · Kotlin", style = MaterialTheme.typography.bodySmall); Text("Экспериментальная сборка", style = MaterialTheme.typography.bodySmall) } } }
     }
 }

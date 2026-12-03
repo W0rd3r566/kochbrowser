@@ -104,7 +104,7 @@ fun AppearanceScreen(state: BrowserState) {
                 if (a.homeTop) PreviewAddress(a)
                 if (a.logo) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Image(painterResource(R.drawable.koch_logo), null, Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))); Text("KochBrowser", style = MaterialTheme.typography.titleLarge) }
                 if (a.shortcuts) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    shortcuts.filterNot { it.label in a.hidden }.take(a.columns).forEach { link ->
+                    state.homeLinks.filterNot { it.label in a.hidden }.take(a.columns).forEach { link ->
                         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size((a.iconSize * 0.75f).dp).clip(shortcutShape(a.iconShape)).background(colors.surfaceVariant), contentAlignment = Alignment.Center) {
                                 BrandImage(link.icon, link.label, Modifier.size((a.iconSize * 0.52f).dp).clip(shortcutShape(a.iconShape)))
@@ -131,6 +131,7 @@ fun AppearanceScreen(state: BrowserState) {
         item { SettingGroup("Фон главной страницы") {
             ChoiceRow(listOf("Ocean" to "Океан", "Lavender" to "Лаванда", "Forest" to "Лес", "Sunset" to "Закат", "AMOLED" to "AMOLED (тёмная)", "Plain" to "Однотонный", "System" to "Системный"), a.background) { update(a.copy(background=it)) }
         } }
+        item { SettingGroup("Свои обои") { WallpaperSettings(state) } }
         item { SettingGroup("Формы и размеры") {
             Text("Скругление адресной строки · ${a.radius} dp")
             Slider(value=a.radius.toFloat(), onValueChange={update(a.copy(radius=it.toInt()))}, valueRange=0f..32f, steps=7)
@@ -151,7 +152,7 @@ fun AppearanceScreen(state: BrowserState) {
             ToggleLine("Статус защиты", a.shield) { update(a.copy(shield=it)) }
         } }
         item { SettingGroup("Ярлыки на главной") {
-            shortcuts.forEach { link ->
+            state.homeLinks.forEach { link ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment=Alignment.CenterVertically) {
                     BrandImage(link.icon,null,Modifier.size(30.dp).clip(CircleShape)); Spacer(Modifier.width(10.dp))
                     Text(link.label,Modifier.weight(1f))
